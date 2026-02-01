@@ -1,0 +1,51 @@
+services:
+  mongod:
+    image: mongodb/mongodb-community-server:latest
+    command: mongod --config /etc/mongodb/mongod.conf --replSetMember=mongod:27017
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./config/mongod.conf:/etc/mongodb/mongod.conf:ro
+      - ./config/secrets/keyfile:/etc/mongodb/keyfile:ro
+    environment:
+     - MONGODB_INITDB_ROOT_USERNAME=admin
+     - MONGODB_INITDB_ROOT_PASSWORD=admin
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - default
+
+  mongot:
+    image: mongodb/mongodb-community-search:latest
+    command: mongot --internalListAllIndexesForTesting=true
+    ports:
+      - "27027:27027"
+      - "27028:27028"
+      - "8080:8080"
+      - "9946:9946"
+    depends_on:
+      mongod:
+        condition: service_healthy
+    volumes:
+      - mongot_data:/var/lib/mongot
+      - ./config/mongot.conf:/mongot-community/config.default.yml:ro
+      - ./config/secrets/keyfile:/etc/mongot/keyfile:ro
+      - ./config/secrets/passwordFile:/etc/mongot/passwordFile:ro
+      - ./config/secrets/voyage-api-query-key:/etc/mongot/voyage-api-query-key:ro
+      - ./config/secrets/voyage-api-indexing-key:/etc/mongot/voyage-api-indexing-key:ro
+    networks:
+      - default
+
+volumes:
+  mongodb_data:
+  mongot_data:
+
+networks:
+  default:
+    driver: bridge
+
